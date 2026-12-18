@@ -1,0 +1,62 @@
+#cloud-config
+# Example cloud-init user-data for VMs cloned from the Debian template.
+#
+# Usage on the Proxmox host:
+#   1. Enable the "Snippets" content type on a storage, e.g. "local":
+#        pvesm set local --content iso,vztmpl,backup,snippets
+#   2. Copy this file (after editing it) to the snippets folder:
+#        cp cloud-init-user-data.yaml /var/lib/vz/snippets/user-data.yaml
+#   3. Attach it to a VM:
+#        qm set <vmid> --cicustom "user=local:snippets/user-data.yaml"
+#
+# Note: with a custom user-data file, the Proxmox cloud-init settings
+# "User", "Password" and "SSH public key" are ignored. Network settings
+# (IP config, DNS) from Proxmox still apply.
+
+hostname: debian
+manage_etc_hosts: true
+
+timezone: Europe/Berlin
+locale: de_DE.UTF-8
+keyboard:
+  layout: de
+
+# Do not allow root login; use the user below instead
+disable_root: true
+ssh_pwauth: false
+
+users:
+  - name: admin
+    gecos: Administrator
+    groups: [adm, sudo]
+    shell: /bin/bash
+    sudo: ALL=(ALL) NOPASSWD:ALL
+    lock_passwd: true
+    ssh_authorized_keys:
+      - ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIReplaceWithYourOwnPublicKey user@example
+
+# Optional: allow password login on the console (not via SSH).
+# Generate a hash with: mkpasswd --method=SHA-512
+# Then set "lock_passwd: false" above and uncomment:
+# chpasswd:
+#   expire: false
+#   users:
+#     - name: admin
+#       password: $6$replace$with.your.hash
+#       type: hash
+
+package_update: true
+package_upgrade: true
+packages:
+  - sudo
+
+# Optional: install and configure salt-minion.
+# Debian 13 ships no salt packages; add the Salt project repository first
+# (see https://docs.saltproject.io/salt/install-guide/en/latest/topics/install-by-operating-system/linux-deb.html),
+# e.g. via the "apt: sources:" module, then uncomment:
+# salt_minion:
+#   pkg_name: salt-minion
+#   service_name: salt-minion
+#   config_dir: /etc/salt
+#   conf:
+#     master: salt

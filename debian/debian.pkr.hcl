@@ -28,7 +28,7 @@ variable "proxmox_iso_pool" {
 
 variable "debian_image" {
   type    = string
-  default = "debian-13.4.0-amd64-DVD-1.iso"
+  default = "debian-13.8.0-amd64-netinst.iso"
 }
 
 variable "vm_id" {
@@ -96,7 +96,7 @@ source "proxmox-iso" "debian" {
     ]
 
     # PACKER Autoinstall Settings
-    http_directory = "debian/http" 
+    http_directory = "debian/http"
 
     ssh_username = "root"
     ssh_password = "packer"
@@ -106,37 +106,31 @@ source "proxmox-iso" "debian" {
 build {
     sources = ["source.proxmox-iso.debian"]
 
-    # Provisioning the VM Template for Cloud-Init Integration in Proxmox #1
+    # Restrict cloud-init to the datasources Proxmox provides
+    provisioner "file" {
+        source      = "debian/files/99-pve.cfg"
+        destination = "/etc/cloud/cloud.cfg.d/99-pve.cfg"
+    }
+
+    # Replace the installer's sources.list with deb822 sources
+    provisioner "file" {
+        source      = "debian/files/debian.sources"
+        destination = "/etc/apt/sources.list.d/debian.sources"
+    }
+
+    # Harden and clean up the template. This must run last: it locks the
+    # root password and removes host keys / machine-id for cloning.
     provisioner "shell" {
         inline = [
-            "rm /etc/ssh/ssh_host_*",
+            "rm -f /etc/apt/sources.list",
+            "sed -i 's/^PermitRootLogin yes$/#PermitRootLogin prohibit-password/' /etc/ssh/sshd_config",
+            "passwd -l root",
+            "apt-get -y autoremove --purge",
+            "apt-get -y clean",
+            "cloud-init clean --logs",
+            "rm -f /etc/ssh/ssh_host_*",
             "truncate -s 0 /etc/machine-id",
-            "apt -y autoremove --purge 2> /dev/null",
-            "apt -y clean 2> /dev/null",
-            "apt -y autoclean 2> /dev/null",
-            "cloud-init clean",
-            "rm -f /etc/cloud/cloud.cfg.d/subiquity-disable-cloudinit-networking.cfg",
             "sync"
         ]
-    }
-
-    # Provisioning the VM Template for Cloud-Init Integration in Proxmox #2
-    provisioner "file" {
-        source = "debian/files/99-pve.cfg"
-        destination = "/tmp/99-pve.cfg"
-    }
-
-    # Provisioning the VM Template for Cloud-Init Integration in Proxmox #3
-    provisioner "shell" {
-        inline = [ "sudo cp /tmp/99-pve.cfg /etc/cloud/cloud.cfg.d/99-pve.cfg" ]
-    }
-
-    provisioner "shell" {
-        inline = [ "sed -i '/cdrom/d' /etc/apt/sources.list" ]
-    }
-    
-    provisioner "file" {
-        source = "debian/files/debian.sources"
-        destination = "/etc/apt/sources.list.d/debian.sources"
     }
 }
