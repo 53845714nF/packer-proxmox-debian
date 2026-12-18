@@ -1,55 +1,67 @@
-# Debian Packer Builder für Proxmox
+<div align="center">
+    <h1>📋 Debian-Vorlage mit Packer für Proxmox</h1>
+    <p>
+        <a href="Readme.md">English</a> | <b>Deutsch</b> | <a href="README.es-ES.md">Español</a>
+    </p>
+</div>
 
 Dieses Projekt stellt Packer-Dateien bereit, um ein Basis-Image von Debian 13 für die Verwendung auf einem Proxmox-System zu erstellen.
-Verwenden Sie es wie es ist oder als Ausgangspunkt für ein stärker angepasstes Image.
-Dieses Projekt installiert das Basissystem und schließt `salt-minion` ein.
-Wenn Sie `salt-minion` nicht verwenden möchten, können Sie das Paket `salt-minion` aus der `cloud-init`-Datei entfernen.
-Ändern Sie das `root`-Passwort in der `cloud-init`, der Standardpasswortwert ist `packer`.
-Beachten Sie, dass Sie die `cloud-init`-Daten auch über Terraform festlegen können, wenn Sie eine neue VM aus der Vorlage erstellen.
+Verwenden Sie es so, wie es ist, oder als Ausgangspunkt für ein stärker angepasstes Image.
 
-Dies wurde auf Proxmox 9.1.9 getestet.
+* Das Basissystem wird mit `qemu-guest-agent` und `cloud-init` installiert.
+* Die Installation wird über die Preseed-Datei `debian/http/ks.cfg` gesteuert.
+* Das `root`-Passwort `packer` wird nur während des Builds verwendet. Am Ende wird das Root-Passwort gesperrt und der SSH-Root-Login per Passwort wieder deaktiviert.
+* Legen Sie Benutzer, Passwörter und SSH-Schlüssel über `cloud-init` fest (Proxmox-Oberfläche oder z. B. Terraform), wenn Sie eine neue VM aus der Vorlage erstellen.
 
-## Erste Schritte
+Dies wurde auf Proxmox 9.3.1 getestet.
+
+## ⚙️ Einrichtung
 
 Um dies zu verwenden, benötigen Sie:
 
-* ISO-Dateien für das Betriebssystem, für das Sie ein Image erstellen möchten, hochgeladen auf Proxmox:
-  * [Debian ISO](https://cdimage.debian.org/debian-cd/current/amd64/iso-dvd/)
-* Ein funktionierendes [Proxmox](https://www.proxmox.com/en/)-System
-* [Packer](https://packer.io). Dieses Projekt wurde mit Packer Version 1.14.4 getestet
+* Ein funktionierendes [Proxmox](https://www.proxmox.com/de/)-System
+* [Packer](https://packer.io). Dieses Projekt wurde mit Packer Version 1.16.3 getestet
+* Die [Debian-ISO](https://cdimage.debian.org/debian-cd/current/amd64/iso-cd/debian-13.8.0-amd64-netinst.iso), hochgeladen auf Ihr Proxmox-System
 
-**Die Betriebssystem-ISO-Datei muss auf Ihr Proxmox-System hochgeladen werden.**
+Am einfachsten bekommen Sie die ISO-Datei auf Ihr Proxmox-System über die Option „Download from URL“ des Speichers, den Sie für ISO-Dateien eingerichtet haben.
 
-Der einfachste Weg, um die ISO-Datei auf Ihrem Proxmox-System zu erhalten, ist die Verwendung der Option "Download from URL" auf dem Laufwerk/dem Speicherort, den Sie für ISO-Dateien konfiguriert haben.
+## 🔨 Ein Image erstellen
 
-## Ein Image erstellen
-
-Erstellen Sie eine `variables.pkrvars.hcl`-Datei und aktualisieren Sie die Variablen. Für eine vollständige Liste der Variablen können Sie die Datei `example_variables.pkrvars.hcl` einsehen.
+Erstellen Sie eine Datei `variables.pkrvars.hcl` und setzen Sie die Variablen. Als Ausgangspunkt können Sie `example_variables.pkrvars.hcl` verwenden.
 
 > [!IMPORTANT]  
-> Deaktivieren Sie die Firewall auf Ihrem System, damit Packer einen Port öffnen kann.
+> Der Installer lädt die Preseed-Datei von einem kleinen HTTP-Server, den Packer auf Ihrem Rechner startet. Deaktivieren Sie die Firewall auf Ihrem System, solange der Packer-Build läuft.
 
 ### Verwendung des Makefiles
 
-Sie können die folgenden Vorlagen durch Ausführen von `make` erstellen.
+Führen Sie `make` aus, um die Vorlage zu erstellen.
 
-## Variablen in dieser Vorlage
+### Variablen in dieser Vorlage
 
 * `proxmox_url` - Eine Zeichenfolge in diesem Format: `https://0.0.0.0:8006/api2/json`
 * `username` - Eine Zeichenfolge in diesem Format: `packer@pve!packer`
 * `token` - Ihr geheimer Token als Zeichenfolge
 * `node` - Name Ihres Knotens als Zeichenfolge
-* `proxmox_storage_pool` - Name des Pools als Zeichenfolge
+* `proxmox_storage_pool` - Name des Speicherpools als Zeichenfolge
 * `vm_id` - Die ID der VM als Zeichenfolge
 
 > [!NOTE]  
-> Wenn Sie einen Proxmox-API-Token erstellen, setzen Sie "Privilege Separation" auf Nein.
+> Wenn Sie einen Proxmox-API-Token erstellen, setzen Sie „Privilege Separation“ auf Nein.
 
-## Nach dem Erstellen des Images
+## 👀 Nach dem Erstellen des Images
 
-Sobald das Image erstellt wurde, möchten Sie möglicherweise noch einige Einstellungen in der Vorlage anpassen, einschließlich der Erstellung einer cloud-init-Laufwerk.
-Ein cloud-init-Laufwerk _muss_ erstellt werden, damit Sie sich per SSH in jede neu erstellte VM einloggen können. Weitere Informationen finden Sie unter [https://blog.dustinrue.com/proxmox-cloud-init/](https://blog.dustinrue.com/proxmox-cloud-init/).
+Die Vorlage enthält bereits ein cloud-init-Laufwerk. Hinterlegen Sie dort Benutzer, Passwort und/oder SSH-Schlüssel, sonst können Sie sich nicht in neue VMs einloggen. Weitere Informationen finden Sie unter [Proxmox Wiki: Cloud-Init Support](https://pve.proxmox.com/wiki/Cloud-Init_Support).
 
-## Danksagung
+### Eigene cloud-init-Konfiguration (optional)
+
+Für mehr Kontrolle (mehrere Benutzer, Pakete, salt-minion, ...) können Sie eine eigene cloud-init-user-data-Datei verwenden.
+Ein Beispiel liegt unter [`examples/cloud-init-user-data.yaml`](examples/cloud-init-user-data.yaml); die Verwendung ist oben in der Datei beschrieben.
+Kurz: Kopieren Sie die Datei in einen Snippets-Speicher auf dem Proxmox-Host und binden Sie sie mit `qm set <vmid> --cicustom "user=local:snippets/user-data.yaml"` ein.
+Dieselbe Datei kann auch mit Terraform verwendet werden.
+
+> [!NOTE]  
+> Mit einer eigenen user-data-Datei werden Benutzer, Passwort und SSH-Schlüssel aus dem cloud-init-Reiter von Proxmox ignoriert.
+
+## 🤝 Danksagung
 
 Vielen Dank an Dustin Rue, der Ähnliches für [CentOS/Rocky/Ubuntu](https://github.com/dustinrue/proxmox-packer) gebaut hat.
